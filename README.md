@@ -2,13 +2,14 @@
 
 Site web qui met en relation des joueurs de jeux de société et de jeux de rôle : un hôte publie un évènement, des joueurs s'y inscrivent, puis l'hôte organise la rencontre.
 
-> **Statut : en cours.** Le cahier des charges est publié ; le code sera ajouté au fil du projet.
+> **Statut : en cours.** La base de l'application est en place (données, droits, routes, tests) ; les contrôleurs restent à coder (voir « Reste à faire »).
 
 ## Contexte
 
 - Projet universitaire de **BUT 3 Informatique** (IUT Nord Franche-Comté), module PHP / Laravel, décembre 2026.
 - Travail en trinôme.
 - Spécifications complètes : [`Projet Laravel sujet et fonctionnalités-1.pdf`](Projet%20Laravel%20sujet%20et%20fonctionnalit%C3%A9s-1.pdf).
+- Choix d'implémentation : `choix.pdf`, puis **[`ARCHITECTURE.md`](ARCHITECTURE.md)**, qui est la référence (pour chaque problème : choix, solution et raison).
 
 ## Utilisateurs
 
@@ -32,28 +33,168 @@ L'adresse exacte et la liste des participants ne sont visibles que par l'hôte e
 - **Comptes** : inscription, connexion, profil (dont la ville) ; à la suppression d'un compte, ses inscriptions sont supprimées, ses évènements à venir annulés et son profil anonymisé.
 - **Évènements** : création (jeu, type, ville, adresse, dates, nombre minimum et maximum de joueurs, mode d'acceptation), modification ; suppression seulement sans inscrit, sinon passage au statut « annulé ».
 - **Recherche** : catalogue paginé, recherche par nom, filtres par jeu, type, ville et date ; évènements de la ville de l'utilisateur proposés en premier.
-- **Inscriptions** : acceptation automatique ou validation par l'hôte ; fermeture quand le maximum est atteint, la date passée ou sur décision de l'hôte ; règles de désinscription propres aux campagnes ; alerte si le minimum de joueurs n'est pas atteint.
+- **Inscriptions** : acceptation automatique ou validation par l'hôte ; fermeture quand le maximum est atteint, la date passée ou sur décision de l'hôte ; désinscription libre jusqu'à 2 jours avant la (première) séance, puis sur demande à l'hôte, pour tous les types ; alerte si le minimum de joueurs n'est pas atteint.
 - **Suivi** : pages « Mes évènements » et « Mes inscriptions », historique, commentaires sur chaque évènement.
 
 Fonctionnalités complémentaires prévues ensuite : répartition des tâches entre inscrits, amis, discussion de groupe par évènement, messagerie, suggestions, carte des évènements.
 
-## Choix techniques
+---
 
-- Laravel, vues Blade, base de données MySQL.
-- Tables créées par migrations, données d'essai par factories et seeders.
-- Modèles Eloquent : `User`, `Event`, `EventSession`, `Game`, `Registration`, `Comment`.
-- Authentification Laravel, droits contrôlés par des Gates, validation des formulaires et protection CSRF.
+## Stack
 
-## Installation (une fois le code publié)
+| | |
+|---|---|
+| Framework | **Laravel 13**, sans starter kit, vues **Blade** |
+| PHP | **8.3 minimum** (installé avec `php.new`, comme dans le cours, en 8.5) |
+| Base de données | **MySQL / MariaDB**, moteur InnoDB |
+| Authentification | manuelle (`Auth::attempt`), droits par **Gates** |
+| Emails | `MAIL_MAILER=log` : les emails sont écrits dans `storage/logs/laravel.log` |
+| Tests | PHPUnit (hors cours), sur une base MySQL séparée |
+
+---
+
+## Installation après le clone
+
+### 1. Prérequis
+
+- PHP 8.3 ou plus et Composer. Si `php -v` affiche une version inférieure, installez PHP 8.5 comme dans le cours :
+  ```bash
+  /bin/bash -c "$(curl -fsSL https://php.new/install/linux/8.5)"
+  ```
+  Ensuite, **ouvrez un nouveau terminal** et vérifiez avec `php -v`.
+- MySQL ou MariaDB démarré : `sudo systemctl start mariadb`.
+
+### 2. Dépendances et configuration
 
 ```bash
+git clone https://github.com/Suzdeloffre/PHPLaravel.git
+cd PHPLaravel
 composer install
-cp .env.example .env && php artisan key:generate
-# renseigner la connexion MySQL dans .env
-php artisan migrate --seed
-php artisan serve
+cp .env.example .env
+php artisan key:generate
 ```
+
+### 3. Bases de données
+
+Créez la base de développement, celle des tests et un utilisateur MySQL. Remplacez `VOTRE_MOT_DE_PASSE` par le mot de passe de votre choix. Si votre compte `root` a un mot de passe, ajoutez `-u root -p`.
+
+```bash
+sudo mariadb -e "CREATE DATABASE rencontres_jeux CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE rencontres_jeux_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'rencontres'@'localhost' IDENTIFIED BY 'VOTRE_MOT_DE_PASSE';
+GRANT ALL ON rencontres_jeux.* TO 'rencontres'@'localhost';
+GRANT ALL ON rencontres_jeux_test.* TO 'rencontres'@'localhost';
+FLUSH PRIVILEGES;"
+```
+
+### 4. Fichier `.env`
+
+Complétez ces lignes. `.env` est ignoré par Git : **ne le commitez jamais**.
+
+```dotenv
+DB_DATABASE=rencontres_jeux
+DB_USERNAME=rencontres
+DB_PASSWORD=VOTRE_MOT_DE_PASSE
+
+ADMIN_EMAIL=admin@example.com      # compte d'administration dédié, créé par AdminSeeder
+ADMIN_PASSWORD=choisissez-en-un
+```
+
+Le fuseau horaire (`Europe/Paris`) et la langue (`APP_LOCALE=fr`) sont déjà réglés.
+
+### 5. Tables et données de démonstration
+
+```bash
+php artisan migrate:fresh --seed
+```
+
+Cette commande remet aussi la base à zéro : relancez-la avant chaque démonstration.
+
+### 6. Lancer le site et les tests
+
+```bash
+php artisan serve          # http://127.0.0.1:8000
+php artisan test           # utilise la base rencontres_jeux_test, jamais la base de développement
+```
+
+### Comptes de démonstration
+
+| Email | Mot de passe | Rôle |
+|---|---|---|
+| `hote@example.com` | `password` | hôte de plusieurs évènements |
+| `joueur@example.com` | `password` | inscrit à plusieurs évènements |
+| `nouveau@example.com` | `password` | aucun lien, pour tester l'inscription |
+| `nonverifie@example.com` | `password` | email non vérifié |
+| `ADMIN_EMAIL` du `.env` | `ADMIN_PASSWORD` du `.env` | administration (demandes d'ajout de jeux) |
+
+---
+
+## Ce qui a été fait (base de l'application)
+
+### Données
+- **Migrations** : `users` (avec `city`, `is_admin`, `anonymized_at`), `games`, `game_requests`, `events`, `event_sessions`, `registrations` (unique `event_id` + `user_id`) et `comments`.
+- **Modèles** `User`, `Game`, `GameRequest`, `Event`, `EventSession`, `Registration` et `Comment`, avec :
+  - les constantes de classe (types, statuts, modes, fréquences, `FREE_WITHDRAWAL_DAYS = 2`, `MAX_OCCURRENCES = 52`) ;
+  - les relations et `$fillable` ;
+  - les **règles métier dans `Event`** : `isPast()`, `isFull()`, `isBelowMinimum()`, `registrationsOpen()`, `canRegister()`, `allowsFreeWithdrawal()`, `hasActiveRegistrations()`, `isVisibleDetailsFor()`, `targetsFor()` (une date ou toute la série), `gameName()`, le scope `upcoming()` et la méthode statique `generateSeries()`.
+- **Exception métier** `RegistrationException`.
+
+### Droits
+- **8 Gates** dans `AppServiceProvider` : `manage-event`, `delete-event`, `register-event`, `view-event-details`, `manage-registration`, `withdraw-registration`, `delete-comment` et `admin`.
+
+### Routes et contrôleurs
+- **42 routes nommées** dans `routes/web.php`, regroupées en public, `guest`, `auth` et `auth` + `verified`.
+- **11 contrôleurs** créés. **Leurs méthodes sont encore vides** : chacune renvoie une erreur 501 et porte un commentaire `// TODO §x.y` qui renvoie à la section d'`ARCHITECTURE.md` à implémenter. Seul `HomeController@index` affiche déjà la page d'accueil.
+
+### Vues
+- Le layout `<x-layout>`, avec la navigation, les messages flash et le bandeau « email non vérifié ».
+- Les composants `event-card`, `event-badges` et `form-error`, et la page `home`.
+
+### Données de test
+- **Factories** pour tous les modèles, avec des états (`campaign()`, `cancelled()`, `startingAt()`, `accepted()`…).
+- **Seeders** :
+  - `GameSeeder` : une vraie liste de jeux ;
+  - `AdminSeeder` : le compte d'administration, lu dans `.env` ;
+  - `DemoSeeder` : les comptes et les scénarios de démonstration (évènement complet, minimum non atteint, désinscription à J-1 et à J-10, évènement annulé, historique, série, salon, jeu libre avec demande d'ajout, acceptation manuelle, commentaires).
+
+### Tests (hors cours)
+**35 tests, 89 assertions, tous réussis.**
+
+| Fichier | Ce qu'il vérifie |
+|---|---|
+| `tests/Unit/GenerateSeriesTest` | calcul des dates d'une série |
+| `tests/Feature/EventRulesTest` | règles métier de `Event` |
+| `tests/Feature/GatesTest` | chaque Gate, et le refus pour un visiteur |
+| `tests/Feature/SeederTest` | les seeders s'exécutent, le compte administrateur existe |
+| `tests/Feature/RoutesTest` | accueil public ; redirection vers la connexion ; redirection vers la vérification d'email |
+
+---
+
+## Reste à faire
+
+Les contrôleurs et leurs vues, selon la répartition du §11 d'`ARCHITECTURE.md` :
+
+- **A : comptes et mise en page.**
+  - inscription, connexion et déconnexion ;
+  - mot de passe oublié, vérification d'email ;
+  - profil et anonymisation du compte ;
+  - messages de validation en français.
+- **B : évènements.**
+  - CRUD et séances ;
+  - séries (aperçu, une date ou toute la série, décalage de N jours) ;
+  - annulation et suppression ;
+  - catalogue et filtres ;
+  - jeux libres et page administrateur.
+- **C : inscriptions et échanges.**
+  - inscription (transaction et verrou) et désinscription ;
+  - gestion des inscrits par l'hôte ;
+  - commentaires ;
+  - « Mes évènements » et « Mes inscriptions ».
+
+Chaque membre écrit les tests de sa partie (§13.4). Avant chaque fusion, on lance `php artisan migrate:fresh --seed` et `php artisan test`.
+
+---
 
 ## Auteurs
 
-Projet en trinôme, dont **Suzanne Deloffre** (Suzdeloffre).
+Trinôme : **Suzanne Deloffre** (Suzdeloffre), **Thomas Millon** et **Aylan Haddouchi**.
