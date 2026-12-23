@@ -12,16 +12,26 @@ class EmailVerificationController extends Controller
 {
     public function notice(Request $request): View|RedirectResponse
     {
-        abort(501); // TODO §6.2 bis
+        return $request->user()->hasVerifiedEmail()
+            ? redirect()->route('events.index')
+            : view('auth.verify-email');
     }
 
     public function verify(EmailVerificationRequest $request): RedirectResponse
     {
-        abort(501); // TODO §6.2 bis
+        $request->fulfill();   // vérifie id + hash, remplit email_verified_at
+
+        return redirect()->route('events.index')->with('status', 'Adresse vérifiée.');
     }
 
     public function send(Request $request): RedirectResponse
     {
-        abort(501); // TODO §6.2 bis
+        if ($request->user()->hasVerifiedEmail()) {
+            return redirect()->route('events.index');
+        }
+
+        $request->user()->sendEmailVerificationNotification();
+
+        return back()->with('status', 'Un nouveau lien vous a été envoyé.');
     }
 }

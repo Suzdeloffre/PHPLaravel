@@ -54,7 +54,7 @@
 
     <main>
         @auth
-            @unless (auth()->user()->hasVerifiedEmail())
+            @unless (auth()->user()->hasVerifiedEmail() || request()->routeIs('verification.notice'))
                 <div class="flash flash-warning">
                     Vérifiez votre adresse email pour créer des évènements, vous inscrire et commenter.
                     <form method="POST" action="{{ route('verification.send') }}" style="display:inline">

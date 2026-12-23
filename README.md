@@ -157,8 +157,17 @@ php artisan test           # utilise la base rencontres_jeux_test, jamais la bas
   - `AdminSeeder` : le compte d'administration, lu dans `.env` ;
   - `DemoSeeder` : les comptes et les scénarios de démonstration (évènement complet, minimum non atteint, désinscription à J-1 et à J-10, évènement annulé, historique, série, salon, jeu libre avec demande d'ajout, acceptation manuelle, commentaires).
 
+### Partie A : comptes (fait)
+- **Inscription, connexion, déconnexion** (`Auth\RegisterController`, `Auth\SessionController`) : session régénérée, « se souvenir de moi », un compte anonymisé ne peut plus se connecter.
+- **Mot de passe oublié** (`Auth\PasswordResetController`) : même réponse que l'email existe ou non, jeton à usage unique.
+- **Vérification d'email** (`Auth\EmailVerificationController`) : lien signé, renvoi du lien ; le mail part automatiquement à l'inscription.
+- **Profil** (`ProfileController`) : nom, email (à revérifier s'il change), ville, changement de mot de passe avec le mot de passe actuel.
+- **Suppression du compte** : page de confirmation avec le nombre d'évènements annulés et d'inscrits touchés, puis, dans une transaction, annulation des évènements à venir, suppression des inscriptions, anonymisation et déconnexion.
+- **Traductions françaises** : `lang/fr/` (validation avec les noms de champs du projet, mots de passe, authentification, pagination) et `lang/fr.json` (emails de réinitialisation et de vérification).
+- Vues `resources/views/auth/*` et `resources/views/profile/*`.
+
 ### Tests (hors cours)
-**35 tests, 89 assertions, tous réussis.**
+**81 tests, 256 assertions, tous réussis.**
 
 | Fichier | Ce qu'il vérifie |
 |---|---|
@@ -167,6 +176,12 @@ php artisan test           # utilise la base rencontres_jeux_test, jamais la bas
 | `tests/Feature/GatesTest` | chaque Gate, et le refus pour un visiteur |
 | `tests/Feature/SeederTest` | les seeders s'exécutent, le compte administrateur existe |
 | `tests/Feature/RoutesTest` | accueil public ; redirection vers la connexion ; redirection vers la vérification d'email |
+| `tests/Feature/AuthTest` | inscription, connexion, déconnexion, compte anonymisé refusé |
+| `tests/Feature/PasswordResetTest` | envoi du lien, réponse identique pour un email inconnu, réinitialisation |
+| `tests/Feature/EmailVerificationTest` | lien signé valide, lien altéré refusé, renvoi |
+| `tests/Feature/ProfileTest` | modification du profil, email à revérifier, mot de passe actuel exigé |
+| `tests/Feature/AccountDeletionTest` | annulation des évènements à venir, inscriptions supprimées, anonymisation, déconnexion |
+| `tests/Feature/TranslationTest` | messages de validation et noms de champs en français |
 
 ---
 
@@ -174,11 +189,7 @@ php artisan test           # utilise la base rencontres_jeux_test, jamais la bas
 
 Les contrôleurs et leurs vues, selon la répartition du §11 d'`ARCHITECTURE.md` :
 
-- **A : comptes et mise en page.**
-  - inscription, connexion et déconnexion ;
-  - mot de passe oublié, vérification d'email ;
-  - profil et anonymisation du compte ;
-  - messages de validation en français.
+- ~~**A : comptes et mise en page.**~~ Fait (voir ci-dessus).
 - **B : évènements.**
   - CRUD et séances ;
   - séries (aperçu, une date ou toute la série, décalage de N jours) ;
