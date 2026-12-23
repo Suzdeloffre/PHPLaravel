@@ -53,18 +53,6 @@
     </nav>
 
     <main>
-        @auth
-            @unless (auth()->user()->hasVerifiedEmail() || request()->routeIs('verification.notice'))
-                <div class="flash flash-warning">
-                    Vérifiez votre adresse email pour créer des évènements, vous inscrire et commenter.
-                    <form method="POST" action="{{ route('verification.send') }}" style="display:inline">
-                        @csrf
-                        <button type="submit">Renvoyer le lien</button>
-                    </form>
-                </div>
-            @endunless
-        @endauth
-
         @if (session('status'))
             <div class="flash flash-status">{{ session('status') }}</div>
         @endif

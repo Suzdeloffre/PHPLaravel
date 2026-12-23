@@ -48,7 +48,7 @@ Fonctionnalités complémentaires prévues ensuite : répartition des tâches en
 | PHP | **8.3 minimum** (installé avec `php.new`, comme dans le cours, en 8.5) |
 | Base de données | **MySQL / MariaDB**, moteur InnoDB |
 | Authentification | manuelle (`Auth::attempt`), droits par **Gates** |
-| Emails | `MAIL_MAILER=log` : les emails sont écrits dans `storage/logs/laravel.log` |
+| Emails | par défaut `MAIL_MAILER=log` (emails écrits dans `storage/logs/laravel.log`) ; en option, **Mailpit** pour les lire dans une boîte de réception locale |
 | Tests | PHPUnit (hors cours), sur une base MySQL séparée |
 
 ---
@@ -117,6 +117,19 @@ php artisan serve          # http://127.0.0.1:8000
 php artisan test           # utilise la base rencontres_jeux_test, jamais la base de développement
 ```
 
+### Lire les emails (mot de passe oublié)
+
+- **Par défaut (`MAIL_MAILER=log`)** : rien n'est envoyé. Pour afficher le dernier lien, propre (sans `&amp;`) :
+  ```bash
+  grep -o 'http://127.0.0.1:8000/[^" <)]*' storage/logs/laravel.log | grep -v '&amp;' | tail -1
+  ```
+  Adaptez le port si vous lancez le serveur avec `--port`.
+- **Option Mailpit** : une fausse boîte mail locale, avec des liens cliquables. Rien ne quitte la machine.
+  1. Installation (une fois) : `sudo bash < <(curl -sL https://raw.githubusercontent.com/axllent/mailpit/develop/install.sh)`
+  2. Lancement, dans un terminal à part : `mailpit`
+  3. Dans `.env` : `MAIL_MAILER=smtp`, `MAIL_HOST=127.0.0.1`, `MAIL_PORT=1025`
+  4. Boîte de réception : http://localhost:8025
+
 ### Comptes de démonstration
 
 | Email | Mot de passe | Rôle |
@@ -124,7 +137,6 @@ php artisan test           # utilise la base rencontres_jeux_test, jamais la bas
 | `hote@example.com` | `password` | hôte de plusieurs évènements |
 | `joueur@example.com` | `password` | inscrit à plusieurs évènements |
 | `nouveau@example.com` | `password` | aucun lien, pour tester l'inscription |
-| `nonverifie@example.com` | `password` | email non vérifié |
 | `ADMIN_EMAIL` du `.env` | `ADMIN_PASSWORD` du `.env` | administration (demandes d'ajout de jeux) |
 
 ---
@@ -143,11 +155,11 @@ php artisan test           # utilise la base rencontres_jeux_test, jamais la bas
 - **8 Gates** dans `AppServiceProvider` : `manage-event`, `delete-event`, `register-event`, `view-event-details`, `manage-registration`, `withdraw-registration`, `delete-comment` et `admin`.
 
 ### Routes et contrôleurs
-- **42 routes nommées** dans `routes/web.php`, regroupées en public, `guest`, `auth` et `auth` + `verified`.
+- **39 routes nommées** dans `routes/web.php`, regroupées en public, `guest` et `auth`.
 - **11 contrôleurs** créés. **Leurs méthodes sont encore vides** : chacune renvoie une erreur 501 et porte un commentaire `// TODO §x.y` qui renvoie à la section d'`ARCHITECTURE.md` à implémenter. Seul `HomeController@index` affiche déjà la page d'accueil.
 
 ### Vues
-- Le layout `<x-layout>`, avec la navigation, les messages flash et le bandeau « email non vérifié ».
+- Le layout `<x-layout>`, avec la navigation et les messages flash.
 - Les composants `event-card`, `event-badges` et `form-error`, et la page `home`.
 
 ### Données de test
@@ -158,16 +170,15 @@ php artisan test           # utilise la base rencontres_jeux_test, jamais la bas
   - `DemoSeeder` : les comptes et les scénarios de démonstration (évènement complet, minimum non atteint, désinscription à J-1 et à J-10, évènement annulé, historique, série, salon, jeu libre avec demande d'ajout, acceptation manuelle, commentaires).
 
 ### Partie A : comptes (fait)
-- **Inscription, connexion, déconnexion** (`Auth\RegisterController`, `Auth\SessionController`) : session régénérée, « se souvenir de moi », un compte anonymisé ne peut plus se connecter.
+- **Inscription, connexion, déconnexion** (`Auth\RegisterController`, `Auth\SessionController`) : l'inscription connecte directement, session régénérée, « se souvenir de moi », un compte anonymisé ne peut plus se connecter.
 - **Mot de passe oublié** (`Auth\PasswordResetController`) : même réponse que l'email existe ou non, jeton à usage unique.
-- **Vérification d'email** (`Auth\EmailVerificationController`) : lien signé, renvoi du lien ; le mail part automatiquement à l'inscription.
-- **Profil** (`ProfileController`) : nom, email (à revérifier s'il change), ville, changement de mot de passe avec le mot de passe actuel.
+- **Profil** (`ProfileController`) : nom, email, ville, changement de mot de passe avec le mot de passe actuel.
 - **Suppression du compte** : page de confirmation avec le nombre d'évènements annulés et d'inscrits touchés, puis, dans une transaction, annulation des évènements à venir, suppression des inscriptions, anonymisation et déconnexion.
-- **Traductions françaises** : `lang/fr/` (validation avec les noms de champs du projet, mots de passe, authentification, pagination) et `lang/fr.json` (emails de réinitialisation et de vérification).
+- **Traductions françaises** : `lang/fr/` (validation avec les noms de champs du projet, mots de passe, authentification, pagination) et `lang/fr.json` (email de réinitialisation).
 - Vues `resources/views/auth/*` et `resources/views/profile/*`.
 
 ### Tests (hors cours)
-**81 tests, 256 assertions, tous réussis.**
+**74 tests, 233 assertions, tous réussis** (`php artisan test`).
 
 | Fichier | Ce qu'il vérifie |
 |---|---|
@@ -175,11 +186,10 @@ php artisan test           # utilise la base rencontres_jeux_test, jamais la bas
 | `tests/Feature/EventRulesTest` | règles métier de `Event` |
 | `tests/Feature/GatesTest` | chaque Gate, et le refus pour un visiteur |
 | `tests/Feature/SeederTest` | les seeders s'exécutent, le compte administrateur existe |
-| `tests/Feature/RoutesTest` | accueil public ; redirection vers la connexion ; redirection vers la vérification d'email |
+| `tests/Feature/RoutesTest` | accueil public ; redirection vers la connexion |
 | `tests/Feature/AuthTest` | inscription, connexion, déconnexion, compte anonymisé refusé |
 | `tests/Feature/PasswordResetTest` | envoi du lien, réponse identique pour un email inconnu, réinitialisation |
-| `tests/Feature/EmailVerificationTest` | lien signé valide, lien altéré refusé, renvoi |
-| `tests/Feature/ProfileTest` | modification du profil, email à revérifier, mot de passe actuel exigé |
+| `tests/Feature/ProfileTest` | modification du profil, mot de passe actuel exigé |
 | `tests/Feature/AccountDeletionTest` | annulation des évènements à venir, inscriptions supprimées, anonymisation, déconnexion |
 | `tests/Feature/TranslationTest` | messages de validation et noms de champs en français |
 

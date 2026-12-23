@@ -45,21 +45,9 @@ class ProfileController extends Controller
             $user->password = $validated['password'];   // haché par le cast
         }
 
-        // Nouvelle adresse : il faut la vérifier de nouveau (§6.2 bis).
-        $emailChanged = $user->isDirty('email');
-        if ($emailChanged) {
-            $user->email_verified_at = null;
-        }
-
         $user->save();
 
-        if ($emailChanged) {
-            $user->sendEmailVerificationNotification();
-        }
-
-        return redirect()->route('profile.edit')->with('status', $emailChanged
-            ? 'Profil mis à jour. Un lien de vérification a été envoyé à votre nouvelle adresse.'
-            : 'Profil mis à jour.');
+        return redirect()->route('profile.edit')->with('status', 'Profil mis à jour.');
     }
 
     public function confirmDelete(Request $request): View

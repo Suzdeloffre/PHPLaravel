@@ -36,6 +36,6 @@ class TranslationTest extends TestCase
     public function test_les_textes_des_emails_de_notification_sont_traduits(): void
     {
         $this->assertSame('Bonjour !', __('Hello!'));
-        $this->assertSame('Vérifier l\'adresse email', __('Verify Email Address'));
+        $this->assertSame('Réinitialiser le mot de passe', __('Reset Password'));
     }
 }

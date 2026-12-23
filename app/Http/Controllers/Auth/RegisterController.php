@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -28,12 +27,9 @@ class RegisterController extends Controller
 
         $user = User::create($validated);   // cast 'password' => 'hashed' dans User
 
-        // Laravel associe Registered à SendEmailVerificationNotification (User implémente MustVerifyEmail)
-        event(new Registered($user));
-
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('verification.notice');
+        return redirect()->route('events.index');
     }
 }

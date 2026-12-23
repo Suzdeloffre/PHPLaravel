@@ -21,7 +21,6 @@ class DemoSeeder extends Seeder
         $host = $this->account('hote@example.com', 'Hélène Hôte', 'Besançon');
         $player = $this->account('joueur@example.com', 'Julien Joueur', 'Besançon');
         $this->account('nouveau@example.com', 'Nina Nouvelle', 'Belfort');
-        $this->account('nonverifie@example.com', 'Victor Nonvérifié', 'Dijon', verified: false);
 
         $others = User::factory(6)->create();
         $game = fn (string $name) => Game::firstOrCreate(['name' => $name])->id;
@@ -81,12 +80,9 @@ class DemoSeeder extends Seeder
         Comment::factory()->for($below)->for($others[0])->create(['body' => 'Parlez-en autour de vous, il manque encore des joueurs.']);
     }
 
-    private function account(string $email, string $name, string $city, bool $verified = true): User
+    private function account(string $email, string $name, string $city): User
     {
-        $user = User::updateOrCreate(['email' => $email], ['name' => $name, 'password' => 'password', 'city' => $city]);
-        $user->forceFill(['email_verified_at' => $verified ? now() : null])->save();
-
-        return $user;
+        return User::updateOrCreate(['email' => $email], ['name' => $name, 'password' => 'password', 'city' => $city]);
     }
 
     private function event(User $host, array $attributes, string $state, $start, bool $cancelled = false, bool $manual = false): Event

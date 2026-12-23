@@ -17,7 +17,6 @@
             <label for="email">Adresse email</label><br>
             <input type="email" id="email" name="email" value="{{ old('email', $user->email) }}" required>
             <x-form-error field="email" />
-            <small>Si vous changez d'adresse, un nouveau lien de vérification vous sera envoyé.</small>
         </p>
 
         <p>

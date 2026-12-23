@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -43,11 +42,10 @@ class ProfileTest extends TestCase
         $user->refresh();
         $this->assertSame('Nouveau nom', $user->name);
         $this->assertSame('Belfort', $user->city);
-        $this->assertNotNull($user->email_verified_at);
         Notification::assertNothingSent();
     }
 
-    public function test_changer_d_email_demande_une_nouvelle_verification(): void
+    public function test_changer_d_email_met_a_jour_l_adresse_sans_envoyer_de_mail(): void
     {
         Notification::fake();
         $user = User::factory()->create();
@@ -60,8 +58,7 @@ class ProfileTest extends TestCase
 
         $user->refresh();
         $this->assertSame('nouvelle@example.com', $user->email);
-        $this->assertNull($user->email_verified_at);
-        Notification::assertSentTo($user, VerifyEmail::class);
+        Notification::assertNothingSent();
     }
 
     public function test_l_email_d_un_autre_compte_est_refuse(): void

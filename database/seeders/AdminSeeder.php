@@ -24,7 +24,7 @@ class AdminSeeder extends Seeder
             ['name' => 'Administrateur', 'password' => $password, 'city' => 'Besançon'],
         );
 
-        // is_admin et email_verified_at ne sont pas fillable : forceFill.
-        $admin->forceFill(['is_admin' => true, 'email_verified_at' => $admin->email_verified_at ?? now()])->save();
+        // is_admin n'est pas fillable : forceFill.
+        $admin->forceFill(['is_admin' => true])->save();
     }
 }

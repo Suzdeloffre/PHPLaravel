@@ -21,7 +21,7 @@ Pour chaque problème, il donne le choix d'implémentation, la solution concrèt
 > 6. **Pas de colonne `info_url`** : le lien d'un salon reste dans la description, non cliquable.
 > 7. Recherche par nom : **titre ou nom du jeu**.
 > 8. Jeu absent de la liste : l'hôte **le note lui-même** et peut **demander son ajout** aux administrateurs du site (§6.14).
-> 9. **Mot de passe oublié et vérification d'email : à faire** (§6.2 bis).
+> 9. **Mot de passe oublié : à faire** (§6.2 bis).
 > 10. Rencontres régulières : modifier ou annuler **une date seule ou toute la série** (§6.6).
 > 11. L'hôte peut **supprimer un commentaire** (§6.11).
 > 12. L'alerte « minimum non atteint » **reste affichée**. La réinscription après un refus est **interdite**.
@@ -34,8 +34,9 @@ Pour chaque problème, il donne le choix d'implémentation, la solution concrèt
 > 17. Administration par un **compte dédié**, sans autre droit pour l'instant (§4.1).
 > 18. « Toute la série » = **les dates à venir** seulement. Décalage possible de **N jours** sur toutes ces dates (§6.6).
 > 19. Supprimer une série avec des inscrits sur les dates à venir : **refusé, avec un message d'erreur** qui les liste (§6.6).
-> 20. Email vérifié exigé pour créer, s'inscrire, commenter et demander un jeu, **pas pour se connecter**.
+> 20. *(Remplacée par la décision 22.)*
 > 21. Emails : **uniquement `MAIL_MAILER=log` pour l'instant**, développement et soutenance compris. Des **emails d'information** (annulation, modification), envoyés seulement aux utilisateurs qui l'acceptent, sont une fonctionnalité possible pour plus tard (§10, point 7).
+> 22. **Vérification d'email supprimée** (23/12/2026) : l'inscription connecte directement et le compte est utilisable tout de suite.
 
 ---
 
@@ -130,8 +131,7 @@ app/
 │   ├── Auth/
 │   │   ├── RegisterController.php       # inscription au site (create, store)
 │   │   ├── SessionController.php        # connexion / déconnexion (create, store, destroy)
-│   │   ├── PasswordResetController.php  # mot de passe oublié : demande du lien, formulaire de réinitialisation
-│   │   └── EmailVerificationController.php # page « vérifiez votre email », lien signé, renvoi du mail
+│   │   └── PasswordResetController.php  # mot de passe oublié : demande du lien, formulaire de réinitialisation
 │   ├── ProfileController.php            # modifier le profil, page de confirmation, suppression
 │   ├── EventController.php              # CRUD évènements + catalogue + annuler + clôturer + « mes évènements »
 │   ├── EventSessionController.php       # ajout / modif / suppression des séances d'une campagne
@@ -140,7 +140,7 @@ app/
 │   └── Admin/
 │       └── GameRequestController.php    # demandes d'ajout de jeux : liste, accepter, refuser (administrateurs)
 ├── Models/
-│   ├── User.php                         # implements MustVerifyEmail
+│   ├── User.php
 │   ├── Game.php
 │   ├── GameRequest.php                  # demande d'ajout d'un jeu à la liste
 │   ├── Event.php                        # règles métier : isPast(), isFull(), canRegister()… + generateSeries()
@@ -179,8 +179,7 @@ resources/views/
 │   ├── register.blade.php
 │   ├── login.blade.php
 │   ├── forgot-password.blade.php        # saisie de l'email
-│   ├── reset-password.blade.php         # nouveau mot de passe (lien reçu par mail)
-│   └── verify-email.blade.php           # « un lien vous a été envoyé » + bouton « renvoyer »
+│   └── reset-password.blade.php         # nouveau mot de passe (lien reçu par mail)
 ├── admin/
 │   └── game-requests/index.blade.php    # demandes d'ajout de jeux en attente
 ├── profile/
@@ -220,7 +219,7 @@ tests/
 ### 2.1 Schéma
 
 ```
-users            id, name, email (unique), email_verified_at (nullable, fourni), password,
+users            id, name, email (unique), password,
                  city (nullable), is_admin (bool, default false), anonymized_at (nullable),
                  remember_token, timestamps
 password_reset_tokens   (fournie par la migration de base : email, token, created_at)
@@ -499,7 +498,7 @@ Gate::define('admin', fn (User $user) => $user->is_admin);            // demande
     User::updateOrCreate(
         ['email' => env('ADMIN_EMAIL')],
         ['name' => 'Administration', 'password' => env('ADMIN_PASSWORD'),
-         'is_admin' => true, 'email_verified_at' => now()],
+         'is_admin' => true],
     );
     ```
     > `env()` ne doit être appelé que dans les fichiers de configuration une fois la configuration mise en cache. Pour respecter cette règle, on ajoute `'admin' => ['email' => env('ADMIN_EMAIL'), 'password' => env('ADMIN_PASSWORD')]` dans `config/app.php` et on lit `config('app.admin.email')` dans le seeder.
@@ -524,9 +523,6 @@ Gate::define('admin', fn (User $user) => $user->is_admin);            // demande
   - Ce n'est pas dans les supports, mais c'est nécessaire. Sans `auth`, un visiteur qui ouvre `/events/create` obtient une page 403 au lieu d'être redirigé vers la connexion (c'était le comportement du TP3).
   - `guest` empêche un utilisateur connecté de revoir le formulaire de connexion.
 - **Conséquence technique.** Le middleware `auth` redirige vers la route **nommée `login`**. C'est la raison principale pour laquelle on nomme les routes (§5.1).
-- **Middleware `verified`.** Il s'ajoute à `auth` sur les routes qui **écrivent** au nom de l'utilisateur : créer un évènement, s'inscrire, commenter, demander l'ajout d'un jeu. Un compte non vérifié peut se connecter, consulter et modifier son profil, mais il est renvoyé vers la page « vérifiez votre email » dès qu'il veut agir.
-  - **Pourquoi.** Sans vérification, n'importe qui peut créer des comptes jetables et remplir le catalogue. La consultation, elle, est déjà ouverte aux visiteurs : la bloquer n'apporterait rien.
-  - `verified` redirige vers la route **nommée `verification.notice`** : encore une raison de nommer les routes.
 
 ---
 
@@ -537,7 +533,7 @@ Gate::define('admin', fn (User $user) => $user->is_admin);            // demande
 - **Une route explicite par action**, avec la syntaxe `[Controller::class, 'méthode']`, comme dans le cours et le workshop. Pas de `Route::resource`, qui n'est pas au cours.
 - **Routes nommées** (`->name('events.show')`), et `route('events.show', $event)` partout dans les vues et les redirections. Aucune URL en dur (décision de l'équipe).
   - Le cours écrit les URL en dur. On s'en écarte pour trois raisons :
-    1. Laravel **exige** certains noms : `login` (middleware `auth`), `verification.notice` et `verification.verify` (vérification d'email), `password.reset` (lien du mail de réinitialisation) ;
+    1. Laravel **exige** certains noms : `login` (middleware `auth`) et `password.reset` (lien du mail de réinitialisation) ;
     2. changer une URL ne casse aucun lien ;
     3. `route()` construit les paramètres correctement : pas de `'/events/'.$event->id` à concaténer.
   - Le TP3 nommait déjà ses routes.
@@ -560,9 +556,6 @@ Gate::define('admin', fn (User $user) => $user->is_admin);            // demande
 | GET | `/reset-password/{token}` | `Auth\PasswordResetController@edit` | `password.reset` | guest |
 | POST | `/reset-password` | `Auth\PasswordResetController@update` | `password.update` | guest |
 | POST | `/logout` | `Auth\SessionController@destroy` | `logout` | auth |
-| GET | `/email/verify` | `Auth\EmailVerificationController@notice` | `verification.notice` | auth |
-| GET | `/email/verify/{id}/{hash}` | `Auth\EmailVerificationController@verify` | `verification.verify` | auth + `signed` + `throttle:6,1` |
-| POST | `/email/verification-notification` | `Auth\EmailVerificationController@send` | `verification.send` | auth + `throttle:6,1` |
 | GET | `/profile` | `ProfileController@edit` | `profile.edit` | auth |
 | PATCH | `/profile` | `ProfileController@update` | `profile.update` | auth |
 | GET | `/profile/delete` | `ProfileController@confirmDelete` | `profile.delete` | auth |
@@ -592,14 +585,14 @@ Gate::define('admin', fn (User $user) => $user->is_admin);            // demande
 | PATCH | `/admin/game-requests/{gameRequest}/approve` | `Admin\GameRequestController@approve` | `admin.game-requests.approve` | auth + `admin` |
 | PATCH | `/admin/game-requests/{gameRequest}/reject` | `Admin\GameRequestController@reject` | `admin.game-requests.reject` | auth + `admin` |
 
-Toutes les routes `auth` qui écrivent (création d'évènement, inscription, commentaire) portent aussi le middleware **`verified`** (§4.2). Les routes de **série** n'existent pas à part : `update`, `cancel` et `destroy` reçoivent un champ `scope` (§6.6).
+Les routes de **série** n'existent pas à part : `update`, `cancel` et `destroy` reçoivent un champ `scope` (§6.6).
 
 **Pourquoi ces choix d'URI :**
 
 - **Imbrication « peu profonde ».** On crée sous le parent (`/events/{event}/registrations`), puis on agit sur l'enfant directement (`/registrations/{registration}/accept`). Le route model binding retrouve l'évènement via `$registration->event`, et on n'a pas à vérifier que les deux identifiants correspondent.
 - **`cancel` et `destroy` sont deux routes distinctes** (choix.pdf §2), avec deux boutons dans la vue. Le contrôleur refuse `destroy` s'il reste des inscrits actifs.
 - **`/me/...`** évite tout conflit avec `/events/{event}` : `/events/mine` serait capturé par `{event}` s'il était déclaré après.
-- **Noms et URI imposés par Laravel** pour le mot de passe oublié et la vérification d'email : les notifications fournies construisent leurs liens avec `route('password.reset', …)` et `route('verification.verify', …)`. On garde donc les noms de la documentation.
+- **Noms et URI imposés par Laravel** pour le mot de passe oublié : la notification fournie construit son lien avec `route('password.reset', …)`. On garde donc les noms de la documentation.
 - **`/admin/...`** regroupe les pages d'administration. La Gate `admin` est vérifiée dans **chaque** méthode du contrôleur (`Gate::authorize('admin')`), comme partout ailleurs.
 
 ### 5.3 Squelette de `routes/web.php`
@@ -618,10 +611,7 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
-    // vérification d'email, profil, /me/…, /admin/…
-});
-
-Route::middleware(['auth', 'verified'])->group(function () {
+    // profil, /me/…, /admin/…
     Route::get('/events/create', [EventController::class, 'create'])->name('events.create'); // AVANT {event}
     Route::post('/events/preview', [EventController::class, 'preview'])->name('events.preview');
     Route::post('/events', [EventController::class, 'store'])->name('events.store');
@@ -649,14 +639,14 @@ Route::get('/events/{event}', [EventController::class, 'show'])->name('events.sh
       'city'     => ['nullable', 'string', 'max:100'],
   ]);
   $user = User::create($validated);            // cast 'password' => 'hashed' dans User
-  event(new Registered($user));                // déclenche l'envoi du mail de vérification (§6.2 bis)
   Auth::login($user);
   $request->session()->regenerate();
-  return redirect()->route('verification.notice');
+  return redirect()->route('events.index');
   ```
 - **Pourquoi.**
   - On reprend la validation du cours (`unique:users`, `min:8`). La règle `confirmed` impose de ressaisir le mot de passe (champ `password_confirmation`).
   - Le cast `hashed` existe dans le modèle `User` par défaut : le mot de passe est haché par bcrypt, c'est l'équivalent Laravel du `password_hash` du TP1. À montrer à l'oral.
+  - L'utilisateur est **connecté tout de suite** : le compte est utilisable sans autre étape.
 
 ### 6.2 Connexion et déconnexion
 
@@ -684,16 +674,16 @@ Route::get('/events/{event}', [EventController::class, 'show'])->name('events.sh
   - C'est la décision de l'équipe : le code est court, et chaque ligne s'explique à l'oral.
   - `regenerate()` évite la fixation de session ; c'est le prolongement des sessions vues dans le cours PHP p.20-22.
   - `intended()` ramène l'utilisateur sur la page qu'il voulait ouvrir avant d'être redirigé par `auth`.
-- **À ajouter :** mot de passe oublié et vérification d'email. Ils sont traités au §6.2 bis.
+- **À ajouter :** mot de passe oublié. Il est traité au §6.2 bis.
 
-### 6.2 bis Mot de passe oublié et vérification d'email
+### 6.2 bis Mot de passe oublié
 
-- **Problème.** Ces deux fonctions demandent d'**envoyer des emails**, ce qui n'est ni au cours ni dans le sujet. Sans starter kit, rien n'est généré : il faut écrire les contrôleurs et les vues.
+- **Problème.** Cette fonction demande d'**envoyer des emails**, ce qui n'est ni au cours ni dans le sujet. Sans starter kit, rien n'est généré : il faut écrire les contrôleurs et les vues.
 - **Choix.** On utilise les **briques fournies par Laravel**, sans kit et sans paquet :
   - la façade `Password` (le « password broker ») et la table `password_reset_tokens`, déjà créée par la migration de base ;
-  - l'interface `MustVerifyEmail` sur `User`, la colonne `email_verified_at` (déjà présente), le middleware `verified` et les notifications fournies.
+  - la notification de réinitialisation fournie.
 
-  On écrit seulement 2 contrôleurs, 3 vues et 7 routes, en suivant les pages « Resetting Passwords » et « Email Verification » de la documentation Laravel 13.
+  On écrit seulement 1 contrôleur, 2 vues et 4 routes, en suivant la page « Resetting Passwords » de la documentation Laravel 13.
 
 **Envoi des emails en développement et pendant l'oral**
 
@@ -704,14 +694,14 @@ Trois façons de « recevoir » les emails. Dans les trois cas, le code est **id
 | Ce qui se passe | l'email est **écrit en texte** dans `storage/logs/laravel.log`, au milieu des autres logs | l'email est envoyé à un **faux serveur mail** sur votre machine, qui le garde et l'affiche dans une page web (`http://localhost:8025`) | l'email part **vraiment** dans la boîte du destinataire |
 | Installation | aucune | un programme à installer et lancer (binaire ou Docker) sur chaque machine | un compte chez un fournisseur |
 | `.env` | `MAIL_MAILER=log` | `MAIL_MAILER=smtp`, `MAIL_HOST=127.0.0.1`, `MAIL_PORT=1025` | hôte, port, identifiant et **mot de passe** du fournisseur |
-| Lecture du lien | on cherche le mail dans le fichier et on **copie** une longue URL signée (code HTML brut) | boîte de réception, email mis en page, **lien cliquable** | dans sa vraie boîte mail |
+| Lecture du lien | on cherche le mail dans le fichier et on **copie** une longue URL (code HTML brut) | boîte de réception, email mis en page, **lien cliquable** | dans sa vraie boîte mail |
 | Sortie du poste | rien ne sort | rien ne sort | les emails sortent (quotas, spam, adresses réelles nécessaires) |
 | Secret à protéger | aucun | aucun | mot de passe SMTP, à garder hors du dépôt |
 
 - **Choix (décision de l'équipe) : `log` uniquement, pour l'instant**, en développement comme à la soutenance.
   - Il n'y a rien à installer, et les trois membres ont le même comportement.
   - Les tests n'en dépendent pas (`Notification::fake()`, §13).
-  - Pendant la démonstration, on ouvre `storage/logs/laravel.log`, on copie le lien de réinitialisation ou de vérification et on le colle dans le navigateur. Astuce : vider le fichier juste avant (`> storage/logs/laravel.log`), pour que le mail soit seul dedans.
+  - Pendant la démonstration, on ouvre `storage/logs/laravel.log`, on copie le lien de réinitialisation et on le colle dans le navigateur. Astuce : vider le fichier juste avant (`> storage/logs/laravel.log`), pour que le mail soit seul dedans.
 - **Pour plus tard.** Passer à Mailpit ou à un vrai SMTP ne demande **aucune modification du code**, seulement de changer `.env`. Ce changement deviendra utile si l'on ajoute les emails d'information (§10, point 7).
 - **Pourquoi pas un vrai SMTP maintenant.** Il n'apporte rien à la démonstration, demande de gérer un mot de passe secret et peut envoyer des emails à des adresses fictives du seeder.
 
@@ -752,37 +742,8 @@ public function update(Request $request): RedirectResponse         // POST /rese
 - **Sécurité du jeton.** Laravel le stocke **haché** dans `password_reset_tokens`, il expire au bout de 60 minutes (`config/auth.php`) et ne sert qu'une fois.
 - **Compte anonymisé.** Son email est `deleted-…@example.invalid` : la demande ne trouve personne, et rien n'est envoyé.
 
-**Vérification d'email** (`EmailVerificationController`)
-
-```php
-class User extends Authenticatable implements MustVerifyEmail { … }
-
-public function notice(Request $request): View|RedirectResponse    // GET /email/verify
-{
-    return $request->user()->hasVerifiedEmail()
-        ? redirect()->route('events.index')
-        : view('auth.verify-email');
-}
-
-public function verify(EmailVerificationRequest $request): RedirectResponse   // GET /email/verify/{id}/{hash}
-{
-    $request->fulfill();                     // vérifie id + hash, remplit email_verified_at
-    return redirect()->route('events.index')->with('status', 'Adresse vérifiée.');
-}
-
-public function send(Request $request): RedirectResponse           // POST /email/verification-notification
-{
-    $request->user()->sendEmailVerificationNotification();
-    return back()->with('status', 'Un nouveau lien vous a été envoyé.');
-}
-```
-
-- **Pourquoi un lien signé (`signed`).** L'URL contient une signature calculée avec `APP_KEY`. On ne peut pas fabriquer un lien qui vérifierait l'adresse de quelqu'un d'autre, et le lien expire.
-- **`EmailVerificationRequest`** est une FormRequest fournie par Laravel. C'est la seule qu'on utilise : la réécrire à la main n'aurait aucun intérêt et ferait perdre la vérification du hash.
-- **Changement d'email dans le profil.** Si l'email change, on remet `email_verified_at` à `null` et on renvoie le mail de vérification. Sinon, on pourrait vérifier une adresse puis la remplacer par une adresse non vérifiée.
-- **À vérifier dans la doc 13.x.** Laravel associe lui-même l'évènement `Registered` à l'envoi du mail de vérification. Si ce n'est pas le cas dans votre version, on appelle `$user->sendEmailVerificationNotification()` directement dans `RegisterController@store`.
-- **Traductions.** Le texte des emails fournis est en anglais. On le traduit avec des clés JSON (`lang/fr.json`) pour les phrases de la notification, et avec `lang/fr/passwords.php` pour les statuts.
-- **Hors cours, à présenter comme tel.** Ce sont des fonctions standard de Laravel. Le code ajouté est court, et chaque ligne s'explique (jeton haché, lien signé, limitation de débit).
+- **Traductions.** Le texte du mail fourni est en anglais. On le traduit avec des clés JSON (`lang/fr.json`) pour les phrases de la notification, et avec `lang/fr/passwords.php` pour les statuts.
+- **Hors cours, à présenter comme tel.** C'est une fonction standard de Laravel. Le code ajouté est court, et chaque ligne s'explique (jeton haché, limitation de débit).
 
 ### 6.3 Modification et suppression du compte (anonymisation)
 
@@ -828,7 +789,7 @@ public function send(Request $request): RedirectResponse           // POST /emai
 - **Pourquoi annuler tous les évènements à venir, même sans inscrit.** Une seule règle à expliquer (choix.pdf §2). On pourrait supprimer ceux qui n'ont aucun inscrit actif, mais cela ferait deux comportements.
 - **Pourquoi une transaction.** Si l'anonymisation échoue après l'annulation, on ne veut pas d'un état à moitié fait.
 - **Effet de bord à connaître.** Supprimer les inscriptions de l'utilisateur, y compris sur des évènements **passés**, fait baisser le nombre de participants affiché dans l'historique. C'est conforme au sujet et acceptable.
-- **Profil (`update`).** Nom, email (`Rule::unique('users')->ignore($user->id)`) et ville. Le changement de mot de passe est optionnel ; il demande `current_password`. Si l'email change, il faut le vérifier de nouveau (§6.2 bis).
+- **Profil (`update`).** Nom, email (`Rule::unique('users')->ignore($user->id)`) et ville. Le changement de mot de passe est optionnel ; il demande `current_password`.
 
 ### 6.4 Catalogue et recherche (`EventController@index`)
 
@@ -1129,7 +1090,6 @@ public function send(Request $request): RedirectResponse           // POST /emai
   - Pour tous : Catalogue.
   - `@auth` : Créer un évènement, Mes évènements, Mes inscriptions, Profil, et le bouton Déconnexion (un formulaire POST avec `@csrf`).
   - `@can('admin')` : Demandes de jeux, avec le nombre de demandes en attente.
-  - Si l'email n'est pas vérifié : un bandeau « Vérifiez votre adresse email », avec le bouton « Renvoyer le lien ».
   - `@guest` : Connexion, Inscription.
 - **Messages flash** : `@if (session('status')) … @endif`.
 - **Erreurs globales** : `@error('registration')`.
@@ -1151,7 +1111,7 @@ public function send(Request $request): RedirectResponse           // POST /emai
 ## 8. Factories et seeders
 
 - **`UserFactory`** : ajout de `city`, tirée d'une petite liste fixe (Besançon, Belfort, Montbéliard, Dijon). Des valeurs identiques sont nécessaires pour que le tri « ma ville d'abord » soit visible.
-- **`EventFactory`** avec des **états** (le cours montre `unverified()`) : `oneShot()`, `campaign()`, `convention()`, `manual()`, `cancelled()`. Un hook `afterCreating` crée les séances selon le type.
+- **`EventFactory`** avec des **états**, comme dans le cours : `oneShot()`, `campaign()`, `convention()`, `manual()`, `cancelled()`. Un hook `afterCreating` crée les séances selon le type.
 - **`EventSessionFactory`** avec les états `past()` et `upcoming()`.
 - **`GameSeeder`** : une vraie liste (Donjons & Dragons 5e, L'Appel de Cthulhu, Catan, Dixit, Les Aventuriers du Rail, Codenames, 7 Wonders, Pathfinder…). Des noms comme « game42 » ne rendraient pas la démo crédible.
 - **`DemoSeeder`** : des comptes connus et un scénario par règle à montrer à l'oral.
@@ -1162,9 +1122,6 @@ public function send(Request $request): RedirectResponse           // POST /emai
   | `joueur@example.com` | `password` | inscrit à plusieurs évènements |
   | `nouveau@example.com` | `password` | aucun lien, pour tester l'inscription |
   | `ADMIN_EMAIL` du `.env` | `ADMIN_PASSWORD` du `.env` | **compte dédié** à l'administration, créé par `AdminSeeder` (§4.1) |
-  | `nonverifie@example.com` | `password` | `email_verified_at = null`, pour montrer le blocage `verified` |
-
-  Tous les autres comptes sont créés vérifiés : la factory remplit `email_verified_at` par défaut.
 
   Scénarios :
   - une partie **complète** (6/6), pour montrer le bouton désactivé ;
@@ -1190,7 +1147,6 @@ public function send(Request $request): RedirectResponse           // POST /emai
 | Injection SQL | Eloquent et Query Builder (requêtes préparées PDO), `?` dans `orderByRaw` | partout | inverse de PHP_8 p.29 et du TP2 `MySQLBDD` |
 | XSS | `{{ }}` échappe ; pas de `{!! !!}` sauf `nl2br(e(…))` ; liens laissés en texte | vues | `htmlspecialchars` du TP1 |
 | Réinitialisation de mot de passe | jeton haché, expirant après 60 min, à usage unique ; même réponse que l'email existe ou non ; `throttle` | `PasswordResetController` | hors cours (§6.2 bis) |
-| Comptes jetables | email vérifié (lien **signé**) exigé pour créer, s'inscrire, commenter | middleware `verified` | hors cours (§6.2 bis) |
 | Élévation de droits | `is_admin` absent de toute validation, donc jamais assignable par formulaire | `User`, Gate `admin` | workshop (`$fillable`) |
 | CSRF | `@csrf` dans tous les formulaires ; déconnexion en POST | vues | cours Laravel |
 | Mots de passe | cast `hashed` (bcrypt) ; `current_password` pour les actions sensibles | `User`, profil | `password_hash` du TP1 |
@@ -1233,10 +1189,10 @@ On les fait dans l'ordre du sujet, une fois tout le reste terminé.
    - **Consentement.**
      - Colonne `users.notify_by_email` (booléen, **`false` par défaut**).
      - Une case « Recevoir par email les annulations et modifications de mes évènements », **non cochée par défaut**, dans le formulaire d'inscription au site et dans le profil.
-     - **Pourquoi un accord explicite.** C'est la demande de l'équipe, et c'est aussi ce qu'attend le RGPD pour des emails qui ne sont pas indispensables au service. Le mail de vérification et celui du mot de passe oublié, eux, restent envoyés à tous : l'utilisateur les déclenche lui-même.
-     - Chaque email contient un lien **« Ne plus recevoir ces emails »**. C'est une route signée (`URL::signedRoute`, comme la vérification d'email) qui remet `notify_by_email` à `false` **sans avoir à se connecter**.
+     - **Pourquoi un accord explicite.** C'est la demande de l'équipe, et c'est aussi ce qu'attend le RGPD pour des emails qui ne sont pas indispensables au service. Le mail du mot de passe oublié, lui, reste envoyé à tous : l'utilisateur le déclenche lui-même.
+     - Chaque email contient un lien **« Ne plus recevoir ces emails »**. C'est une route signée (`URL::signedRoute`, middleware `signed`) qui remet `notify_by_email` à `false` **sans avoir à se connecter**.
      - L'anonymisation d'un compte (§6.3) remet aussi `notify_by_email` à `false`.
-   - **Mise en œuvre.** Les **notifications** Laravel (`php artisan make:notification EventCancelled`, `EventUpdated`) : c'est le mécanisme qu'utilisent déjà le mot de passe oublié et la vérification d'email.
+   - **Mise en œuvre.** Les **notifications** Laravel (`php artisan make:notification EventCancelled`, `EventUpdated`) : c'est le mécanisme qu'utilise déjà le mot de passe oublié.
      ```php
      public function via(User $notifiable): array
      {
@@ -1262,7 +1218,7 @@ On les fait dans l'ordre du sujet, une fois tout le reste terminé.
    - Le squelette de `routes/web.php` avec les blocs commentés de chacun.
    - Tout le reste dépend de ces fichiers.
 2. **Découpage vertical** (une branche par personne) :
-   - **A : comptes et mise en page.** Register, login, logout, **mot de passe oublié, vérification d'email**, profil, anonymisation, layout et composants Blade, messages de validation en français.
+   - **A : comptes et mise en page.** Register, login, logout, **mot de passe oublié**, profil, anonymisation, layout et composants Blade, messages de validation en français.
    - **B : évènements.** CRUD, séances, série (aperçu, modification et annulation « une date ou toute la série »), annulation et suppression, catalogue et filtres, accueil, **jeu libre et demandes d'ajout avec la page administrateur**.
    - **C : inscriptions et échanges.** Inscription avec verrou, désinscription, gestion par l'hôte, commentaires, « Mes évènements », « Mes inscriptions ».
 3. **Ordre de fusion convenu : A, puis B, puis C**, car C dépend des pages évènement de B.
@@ -1292,7 +1248,7 @@ On les fait dans l'ordre du sujet, une fois tout le reste terminé.
 | 9 | Messages de validation en français ? | **fichier `lang/fr` pour les messages génériques, 3ᵉ argument pour les messages métier** | §0.2 |
 | 10 | Tests automatisés ? | **oui**, PHPUnit, pour le développement | §13 |
 | 11 | Authentification ? | **manuelle, aucun kit** | §6.2 |
-| 12 | Mot de passe oublié, vérification d'email ? | **à faire** | §6.2 bis |
+| 12 | Mot de passe oublié ? | **à faire** | §6.2 bis |
 | 13 | Série : modifier ou annuler une date ou toute la série ? | **les deux** | §6.6 |
 | 14 | L'hôte peut-il supprimer un commentaire ? | **oui** | §6.11 |
 
@@ -1306,14 +1262,15 @@ On les fait dans l'ordre du sujet, une fois tout le reste terminé.
 | D | « Toute la série » inclut-elle les dates passées ? | **non**, seulement les dates à venir non annulées | §6.6 |
 | E | Changer le jour de toute une série ? | **oui, décalage de N jours** appliqué à toutes les dates à venir | §6.6 |
 | F | Supprimer une série avec des inscrits ? | **refusé**, message d'erreur listant les dates à venir qui ont des inscrits | §6.6 |
-| G | Email vérifié exigé pour se connecter ? | **non** ; exigé pour créer, s'inscrire, commenter, demander un jeu | §4.2 |
+| G | *(remplacée par J, §12.3)* | | |
 
-### 12.3 Décision de la troisième relecture
+### 12.3 Décisions de la troisième relecture
 
 | # | Question | Décision | Où |
 |---|---|---|---|
-| H | Comment « recevoir » les emails ? | **`log` uniquement pour l'instant** (développement et soutenance) | §6.2 bis |
+| H | Comment « recevoir » les emails ? | **`log` par défaut** (`.env.example`) ; **Mailpit en local** sur le poste de Suzanne (23/12/2026), activé seulement dans son `.env` | §6.2 bis |
 | I | Emails d'information (annulation, modification) ? | **fonctionnalité possible plus tard**, seulement pour les utilisateurs qui l'acceptent (`notify_by_email`, `false` par défaut) | §10, point 7 |
+| J | Vérifier l'email à l'inscription ? | **non, supprimée** (23/12/2026) : l'inscription connecte directement et le compte est utilisable tout de suite | §6.1 |
 
 Il n'y a plus de point ouvert.
 
@@ -1357,9 +1314,8 @@ Il n'y a plus de point ouvert.
 | Fichier | Ce qu'il vérifie | Membre |
 |---|---|---|
 | `Unit/GenerateSeriesTest` | hebdomadaire, toutes les 2 semaines, 2ᵉ mardi, dernier vendredi, mois sans 5ᵉ mardi sauté, plafond de 52 | B |
-| `Feature/AuthTest` | inscription (mot de passe haché), connexion, mauvais mot de passe, déconnexion | A |
+| `Feature/AuthTest` | inscription (mot de passe haché, utilisateur connecté), connexion, mauvais mot de passe, déconnexion | A |
 | `Feature/PasswordResetTest` | lien envoyé (`Notification::fake`), même réponse pour un email inconnu, réinitialisation avec jeton valide | A |
-| `Feature/EmailVerificationTest` | compte non vérifié redirigé depuis `/events/create`, lien signé valide, lien altéré refusé | A |
 | `Feature/AccountDeletionTest` | évènements à venir annulés, inscriptions supprimées, nom anonymisé, connexion impossible ensuite | A |
 | `Feature/EventAuthorizationTest` | un autre utilisateur reçoit 403 sur `edit`, `update`, `cancel`, `destroy` ; un visiteur est redirigé vers `login` | B |
 | `Feature/EventDeletionTest` | suppression refusée avec un inscrit accepté ; autorisée avec seulement `pending`, `refused` ou `withdrawn` | B |

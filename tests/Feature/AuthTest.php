@@ -3,10 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -31,17 +31,26 @@ class AuthTest extends TestCase
         $this->get(route('login'))->assertOk()->assertSee('Connexion');
     }
 
-    public function test_inscription_valide_cree_le_compte_connecte_et_envoie_le_mail(): void
+    public function test_inscription_valide_cree_le_compte_et_connecte_sans_envoyer_de_mail(): void
     {
         Notification::fake();
 
         $response = $this->post(route('register.store'), $this->donneesInscription());
 
-        $response->assertRedirect(route('verification.notice'));
+        $response->assertRedirect(route('events.index'));
         $user = User::where('email', 'alice@example.com')->firstOrFail();
         $this->assertAuthenticatedAs($user);
-        $this->assertNull($user->email_verified_at);
-        Notification::assertSentTo($user, VerifyEmail::class);
+        Notification::assertNothingSent();
+    }
+
+    public function test_un_compte_tout_juste_inscrit_accede_directement_aux_pages_reservees(): void
+    {
+        $this->post(route('register.store'), $this->donneesInscription());
+
+        // events.create est encore un bouchon (501) : on vérifie seulement l'absence de redirection.
+        $response = $this->get(route('events.create'));
+        $this->assertFalse($response->isRedirect());
+        $this->assertFalse(Route::has('verification.notice'));
     }
 
     public function test_le_mot_de_passe_est_hache(): void

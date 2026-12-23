@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\Admin\GameRequestController;
-use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\SessionController;
@@ -18,7 +17,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/events', [EventController::class, 'index'])->name('events.index');
 
-// --- Invités (§6.1, §6.2, §6.2 bis) ---
+// --- Invités (§6.1, §6.2) ---
 Route::middleware('guest')->group(function () {
     Route::get('/register', [RegisterController::class, 'create'])->name('register');
     Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
@@ -32,16 +31,9 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [PasswordResetController::class, 'update'])->name('password.update');
 });
 
-// --- Connectés (email vérifié ou non) ---
+// --- Connectés ---
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
-
-    // Vérification d'email (§6.2 bis)
-    Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
-    Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
-        ->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
-    Route::post('/email/verification-notification', [EmailVerificationController::class, 'send'])
-        ->middleware('throttle:6,1')->name('verification.send');
 
     // Profil (§6.3)
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -57,10 +49,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/game-requests', [GameRequestController::class, 'index'])->name('admin.game-requests.index');
     Route::patch('/admin/game-requests/{gameRequest}/approve', [GameRequestController::class, 'approve'])->name('admin.game-requests.approve');
     Route::patch('/admin/game-requests/{gameRequest}/reject', [GameRequestController::class, 'reject'])->name('admin.game-requests.reject');
-});
 
-// --- Connectés avec email vérifié : routes qui écrivent (§4.2) ---
-Route::middleware(['auth', 'verified'])->group(function () {
     // Évènements (§6.5 à §6.7) — /events/create AVANT /events/{event}
     Route::get('/events/create', [EventController::class, 'create'])->name('events.create');
     Route::post('/events/preview', [EventController::class, 'preview'])->name('events.preview');
