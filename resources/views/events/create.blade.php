@@ -52,7 +52,7 @@
             <h2>Aperçu de la série ({{ count(session('preview')) }} dates)</h2>
             <ul>
                 @foreach (session('preview') as $previewDate)
-                    <li>{{ $previewDate->translatedFormat('l j F Y à H\hi') }}</li>
+                    <li>{{ \Illuminate\Support\Carbon::parse($previewDate)->translatedFormat('l j F Y à H\hi') }}</li>
                 @endforeach
             </ul>
             <p>Vérifiez les dates ci-dessus puis cliquez sur « Créer l'évènement ».</p>

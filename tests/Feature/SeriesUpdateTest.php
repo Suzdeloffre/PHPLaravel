@@ -74,6 +74,13 @@ class SeriesUpdateTest extends TestCase
 
         $this->assertCount(4, session('preview'));
         $this->assertSame(0, Event::count());
+
+        $this->actingAs($user)
+            ->withSession(['preview' => session('preview')])
+            ->get(route('events.create'))
+            ->assertOk()
+            ->assertSee('Aperçu de la série (4 dates)')
+            ->assertSee($start->translatedFormat('l j F Y à H\hi'));
     }
 
     /**

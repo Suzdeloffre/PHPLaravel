@@ -65,10 +65,13 @@ class EventController extends Controller
     {
         $validated = $request->validate(EventValidationRules::previewRules());
 
-        $dates = Event::generateSeries(
-            Carbon::parse($validated['starts_at']),
-            Carbon::parse($validated['until']),
-            $validated['frequency'],
+        $dates = array_map(
+            fn (Carbon $date) => $date->toIso8601String(),
+            Event::generateSeries(
+                Carbon::parse($validated['starts_at']),
+                Carbon::parse($validated['until']),
+                $validated['frequency'],
+            ),
         );
 
         return redirect()->route('events.create')
