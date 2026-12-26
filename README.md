@@ -188,7 +188,7 @@ php artisan test           # utilise la base rencontres_jeux_test, jamais la bas
 - Vues `resources/views/events/*`, `resources/views/admin/game-requests/index.blade.php` et `resources/views/home.blade.php`.
 
 ### Tests (hors cours)
-**117 tests, 455 assertions, tous réussis** (`php artisan test`).
+**117 tests, 458 assertions, tous réussis** (`php artisan test`).
 
 | Fichier | Ce qu'il vérifie |
 |---|---|
