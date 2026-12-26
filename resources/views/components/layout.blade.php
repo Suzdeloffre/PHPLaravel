@@ -34,8 +34,15 @@
             <a href="{{ route('me.events') }}">Mes évènements</a>
             <a href="{{ route('me.registrations') }}">Mes inscriptions</a>
             @can('admin')
-                {{-- TODO §7.1 : afficher le nombre de demandes en attente --}}
-                <a href="{{ route('admin.game-requests.index') }}">Demandes de jeux</a>
+                @php
+                    $pendingGameRequestsCount = \App\Models\GameRequest::where('status', \App\Models\GameRequest::STATUS_PENDING)->count();
+                @endphp
+                <a href="{{ route('admin.game-requests.index') }}">
+                    Demandes de jeux
+                    @if ($pendingGameRequestsCount > 0)
+                        <span class="badge badge-warning" style="color: #222;">{{ $pendingGameRequestsCount }}</span>
+                    @endif
+                </a>
             @endcan
             <span class="spacer"></span>
             <a href="{{ route('profile.edit') }}">Profil</a>

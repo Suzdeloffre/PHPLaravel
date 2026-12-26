@@ -2,7 +2,7 @@
 
 Site web qui met en relation des joueurs de jeux de société et de jeux de rôle : un hôte publie un évènement, des joueurs s'y inscrivent, puis l'hôte organise la rencontre.
 
-> **Statut : en cours.** La base de l'application est en place (données, droits, routes, tests) ; les contrôleurs restent à coder (voir « Reste à faire »).
+> **Statut : en cours.** La base de l'application, la **partie A** (comptes et mise en page) et la **partie B** (évènements, séances, séries, catalogue, accueil, jeux libres et administration) sont en place et testées ; seule la partie C (inscriptions et échanges) reste à coder (voir « Reste à faire »).
 
 ## Contexte
 
@@ -156,7 +156,7 @@ php artisan test           # utilise la base rencontres_jeux_test, jamais la bas
 
 ### Routes et contrôleurs
 - **39 routes nommées** dans `routes/web.php`, regroupées en public, `guest` et `auth`.
-- **11 contrôleurs** créés. **Leurs méthodes sont encore vides** : chacune renvoie une erreur 501 et porte un commentaire `// TODO §x.y` qui renvoie à la section d'`ARCHITECTURE.md` à implémenter. Seul `HomeController@index` affiche déjà la page d'accueil.
+- **11 contrôleurs** créés : les contrôleurs des parties A et B sont implémentés (`HomeController`, `Auth\*`, `ProfileController`, `EventController` sauf `mine`, `EventSessionController`, `Admin\GameRequestController`), ainsi que 3 services dédiés dans `app/Services/` (`EventQueryBuilder`, `EventValidationRules`, `EventSeriesService`). Les méthodes de la partie C (`RegistrationController`, `CommentController`, `EventController@mine`) restent en 501 (`// TODO §x.y`).
 
 ### Vues
 - Le layout `<x-layout>`, avec la navigation et les messages flash.
@@ -177,8 +177,18 @@ php artisan test           # utilise la base rencontres_jeux_test, jamais la bas
 - **Traductions françaises** : `lang/fr/` (validation avec les noms de champs du projet, mots de passe, authentification, pagination) et `lang/fr.json` (email de réinitialisation).
 - Vues `resources/views/auth/*` et `resources/views/profile/*`.
 
+### Partie B : évènements (fait)
+- **Accueil et catalogue** (`HomeController`, `EventController@index`, `EventQueryBuilder`) : 6 prochains évènements et salons à l'accueil ; catalogue paginé (12/page avec `withQueryString()`), annulés et passés masqués par défaut (`include_past` en option), recherche sur le titre et le nom du jeu (liste ou nom libre) avec groupement SQL sécurisé, filtres par jeu, type, ville et date, tri « ville de l'utilisateur en premier ».
+- **CRUD et fiche détaillée** (`EventController@create/store/show/edit/update/toggleRegistrations`, `EventValidationRules`) : formulaire commun `_form.blade.php` sans JS obligatoire, salons sans champs d'inscription, type non modifiable, protection du `max_players` par rapport au nombre d'inscrits actifs, adresse et liste des participants derrière la Gate `view-event-details`, fermeture/réouverture manuelle des inscriptions.
+- **Séances de campagne** (`EventSessionController`) : ajout, modification (refusée sur les séances passées) et suppression (refusée sur la dernière séance restante).
+- **Séries de rencontres régulières** (`EventController@preview/store/update/cancel/destroy`, `EventSeriesService`) : aperçu avant création (`POST /events/preview`), création transactionnelle avec `series_id` partagé, modification/annulation/suppression sur `scope=one` ou `scope=series` (dates à venir non annulées uniquement), décalage de `shift_days` (-30 à +30 jours) avec contrôle atomique (ni passé ni collision), vérification atomique du maximum de joueurs, refus de suppression de série avec liste des dates ayant des inscrits actifs.
+- **Annulation et suppression** (`EventController@cancel/destroy`) : suppression autorisée uniquement sans inscrit actif (`accepted` ou `withdrawal_requested`) ; annulation avec bannière d'avertissement sur la fiche.
+- **Jeux libres et administration** (`Admin\GameRequestController`) : saisie d'un nom libre (`game_label`, mutuellement exclusif avec `game_id`), création unique d'une demande (`firstOrCreate`), page administrateur protégée par la Gate `admin` (compteur dans la navigation, validation avec correction ou rattachement à un jeu existant, refus sans altérer les évènements).
+- **Intégration avec la partie A** : compteur de demandes de jeux en attente dans `<x-layout>`, affichage de `gameName()` et des salons dans `<x-event-card>`, redirections d'inscription/connexion/profil reliées au catalogue et à l'accueil.
+- Vues `resources/views/events/*`, `resources/views/admin/game-requests/index.blade.php` et `resources/views/home.blade.php`.
+
 ### Tests (hors cours)
-**74 tests, 233 assertions, tous réussis** (`php artisan test`).
+**117 tests, 455 assertions, tous réussis** (`php artisan test`).
 
 | Fichier | Ce qu'il vérifie |
 |---|---|
@@ -186,12 +196,19 @@ php artisan test           # utilise la base rencontres_jeux_test, jamais la bas
 | `tests/Feature/EventRulesTest` | règles métier de `Event` |
 | `tests/Feature/GatesTest` | chaque Gate, et le refus pour un visiteur |
 | `tests/Feature/SeederTest` | les seeders s'exécutent, le compte administrateur existe |
-| `tests/Feature/RoutesTest` | accueil public ; redirection vers la connexion |
+| `tests/Feature/RoutesTest` | accueil public ; redirection vers la connexion ; accès connecté à la création |
 | `tests/Feature/AuthTest` | inscription, connexion, déconnexion, compte anonymisé refusé |
 | `tests/Feature/PasswordResetTest` | envoi du lien, réponse identique pour un email inconnu, réinitialisation |
 | `tests/Feature/ProfileTest` | modification du profil, mot de passe actuel exigé |
 | `tests/Feature/AccountDeletionTest` | annulation des évènements à venir, inscriptions supprimées, anonymisation, déconnexion |
 | `tests/Feature/TranslationTest` | messages de validation et noms de champs en français |
+| `tests/Feature/EventAuthorizationTest` | middleware `auth` et Gates sur les actions de gestion d'évènements et séances |
+| `tests/Feature/EventDeletionTest` | suppression refusée avec inscrit actif, autorisée sinon, annulation consultable |
+| `tests/Feature/SeriesUpdateTest` | aperçu, création de série, `scope=one`/`series`, décalage de N jours, contrôles atomiques, annulation et suppression de série |
+| `tests/Feature/CatalogueTest` | catalogue, recherche, piège du `OR`, filtres, tri par ville et accueil |
+| `tests/Feature/GameRequestTest` | jeu libre, demande unique, Gate `admin`, validation/rattachement, refus, `AdminSeeder` |
+| `tests/Feature/EventCrudAndSessionsTest` | salons, champs protégés, `max_players`, détails privés sur `show`, séances de campagne |
+| `tests/Feature/PartABIntegrationTest` | intégration bout en bout entre partie A (comptes, profil, anonymisation, layout) et partie B (catalogue, fiches, admin) |
 
 ---
 
@@ -200,12 +217,7 @@ php artisan test           # utilise la base rencontres_jeux_test, jamais la bas
 Les contrôleurs et leurs vues, selon la répartition du §11 d'`ARCHITECTURE.md` :
 
 - ~~**A : comptes et mise en page.**~~ Fait (voir ci-dessus).
-- **B : évènements.**
-  - CRUD et séances ;
-  - séries (aperçu, une date ou toute la série, décalage de N jours) ;
-  - annulation et suppression ;
-  - catalogue et filtres ;
-  - jeux libres et page administrateur.
+- ~~**B : évènements.**~~ Fait (voir ci-dessus).
 - **C : inscriptions et échanges.**
   - inscription (transaction et verrou) et désinscription ;
   - gestion des inscrits par l'hôte ;

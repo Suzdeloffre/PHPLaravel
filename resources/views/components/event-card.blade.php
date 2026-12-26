@@ -3,8 +3,8 @@
 <article {{ $attributes->class(['card', 'is-past' => $event->isPast()]) }}>
     <h3>
         <a href="{{ route('events.show', $event) }}">{{ $event->title }}</a>
-        @if ($event->game)
-            <small>— {{ $event->game->name }}</small>
+        @if ($event->gameName())
+            <small>— {{ $event->gameName() }}</small>
         @endif
     </h3>
     <x-event-badges :event="$event" />
@@ -15,6 +15,10 @@
         @if ($event->city)
             · {{ $event->city }}
         @endif
-        · {{ $event->participantsCount() }}/{{ $event->max_players }} joueurs
+        @if ($event->isConvention())
+            · {{ \App\Models\Event::TYPES[$event->type] }}
+        @else
+            · {{ $event->participantsCount() }}/{{ $event->max_players }} joueurs
+        @endif
     </p>
 </article>

@@ -147,8 +147,12 @@ app/
 │   ├── EventSession.php
 │   ├── Registration.php
 │   └── Comment.php
-└── Providers/
-    └── AppServiceProvider.php           # Gate::define(...) dans boot()
+├── Providers/
+│   └── AppServiceProvider.php           # Gate::define(...) dans boot()
+└── Services/
+    ├── EventQueryBuilder.php            # requêtes catalogue/accueil (filtres, tri par ville, anti-N+1)
+    ├── EventSeriesService.php           # création/mise à jour transactionnelle d'évènements et séries
+    └── EventValidationRules.php         # règles et messages de validation évènements et séances
 
 database/
 ├── migrations/
